@@ -2,30 +2,143 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NEXA</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #05090a; color: #7CFFB2;
+  :root {
+    --bg: #05090a; --panel: #0b1512; --line: #1f4d36; --fg: #7CFFB2; --dim: #3fbf7f;
+    --admin: #ffb347; --admin-dim: #a8742b; --admin-bg: #140f06; --danger: #ff6b6b;
+  }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
     font-family: "Courier New", monospace; }
-  #wrap { display: flex; flex-direction: column; height: 100%; padding: 24px; box-sizing: border-box; }
-  #title { color: #3fbf7f; border-bottom: 1px solid #1f4d36; padding-bottom: 8px; margin-bottom: 12px; }
+  * { box-sizing: border-box; }
+
+  /* ---------- Player layer ---------- */
+  #wrap { display: flex; flex-direction: column; height: 100%; padding: 24px; transition: padding-right .25s; }
+  body.admin #wrap { padding-right: 444px; }
+  #topbar { display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--line); padding-bottom: 8px; margin-bottom: 12px; }
+  #title { color: var(--dim); }
+  #adminBtn { background: transparent; color: var(--line); border: 1px solid var(--line);
+    font: inherit; font-size: 12px; padding: 4px 10px; cursor: pointer; letter-spacing: 1px; }
+  #adminBtn:hover { color: var(--dim); border-color: var(--dim); }
+  body.admin #adminBtn { color: var(--admin); border-color: var(--admin); }
   #log { flex: 1; overflow-y: auto; white-space: pre-wrap; font-size: 20px; line-height: 1.4; }
-  .you { color: #9ad; } .bot { color: #7CFFB2; } .code { color: #ff6b6b; font-weight: bold; }
+  .you { color: #9ad; } .bot { color: var(--fg); } .code { color: var(--danger); font-weight: bold; }
   #row { display: flex; gap: 8px; margin-top: 12px; }
-  #msg { flex: 1; background: #0b1512; color: #7CFFB2; border: 1px solid #1f4d36;
+  #msg { flex: 1; background: var(--panel); color: var(--fg); border: 1px solid var(--line);
     font: inherit; font-size: 20px; padding: 10px; outline: none; }
-  #send { background: #123524; color: #7CFFB2; border: 1px solid #1f4d36; font: inherit; padding: 0 20px; }
+  #send { background: #123524; color: var(--fg); border: 1px solid var(--line); font: inherit; padding: 0 20px; cursor: pointer; }
+
+  /* ---------- Login modal ---------- */
+  #loginBack { position: fixed; inset: 0; background: rgba(0,0,0,.75); display: none;
+    align-items: center; justify-content: center; z-index: 20; }
+  #loginBack.open { display: flex; }
+  #login { width: 360px; background: var(--admin-bg); border: 1px solid var(--admin-dim);
+    padding: 24px; color: var(--admin); box-shadow: 0 0 40px rgba(255,179,71,.08); }
+  #login h2 { margin: 0 0 4px; font-size: 16px; letter-spacing: 2px; }
+  #login p { margin: 0 0 16px; font-size: 12px; color: var(--admin-dim); }
+  #pw { width: 100%; background: #000; color: var(--admin); border: 1px solid var(--admin-dim);
+    font: inherit; font-size: 18px; padding: 10px; outline: none; letter-spacing: 3px; }
+  #pw:focus { border-color: var(--admin); }
+  #loginMsg { min-height: 18px; margin: 10px 0; font-size: 13px; }
+  #loginMsg.err { color: var(--danger); } #loginMsg.ok { color: var(--fg); }
+  .lbtns { display: flex; gap: 8px; justify-content: flex-end; }
+  .abtn { background: transparent; color: var(--admin); border: 1px solid var(--admin-dim);
+    font: inherit; font-size: 13px; padding: 7px 14px; cursor: pointer; letter-spacing: 1px; }
+  .abtn:hover:not(:disabled) { background: rgba(255,179,71,.1); border-color: var(--admin); }
+  .abtn:disabled { opacity: .4; cursor: not-allowed; }
+  .abtn.primary { background: var(--admin); color: #000; border-color: var(--admin); }
+  .abtn.primary:hover:not(:disabled) { background: #ffc46b; }
+  .abtn.danger { color: var(--danger); border-color: #7a2b2b; }
+  .abtn.danger:hover:not(:disabled) { background: rgba(255,107,107,.1); border-color: var(--danger); }
+  .shake { animation: shake .3s; }
+  @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+  /* ---------- Admin layer ---------- */
+  #admin { position: fixed; top: 0; right: 0; width: 420px; height: 100%;
+    background: var(--admin-bg); border-left: 1px solid var(--admin-dim); color: var(--admin);
+    transform: translateX(100%); transition: transform .25s; display: flex; flex-direction: column;
+    padding: 24px; gap: 18px; z-index: 10; }
+  body.admin #admin { transform: none; }
+  #admin header { display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 1px solid var(--admin-dim); padding-bottom: 8px; }
+  #admin header b { letter-spacing: 2px; }
+  #idle { font-size: 11px; color: var(--admin-dim); }
+  .sec h3 { margin: 0 0 8px; font-size: 12px; color: var(--admin-dim); letter-spacing: 2px; font-weight: normal; }
+  #status { font-size: 14px; line-height: 1.6; }
+  #status .k { color: var(--admin-dim); display: inline-block; min-width: 130px; }
+  .levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .levels .abtn.on { background: var(--admin); color: #000; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #alog { flex: 1; overflow-y: auto; font-size: 12px; white-space: pre-wrap; background: #000;
+    border: 1px solid #2a2010; padding: 8px; color: var(--admin-dim); min-height: 80px; }
+  #alog .t { color: #5a4520; } #alog .e { color: var(--danger); } #alog .s { color: var(--admin); }
 </style>
 </head>
 <body>
 <div id="wrap">
-  <div id="title">NEXA</div>
+  <div id="topbar">
+    <div id="title">NEXA</div>
+    <button id="adminBtn" title="Game Master">ADMIN</button>
+  </div>
   <div id="log"></div>
   <div id="row">
     <input id="msg" autocomplete="off" autofocus placeholder="Submit ticket text...">
     <button id="send">SEND</button>
   </div>
 </div>
+
+<!-- Login -->
+<div id="loginBack">
+  <form id="login" autocomplete="off">
+    <h2>GAME MASTER ACCESS</h2>
+    <p>Restricted. Enter the GM password.</p>
+    <input id="pw" type="password" placeholder="••••••••">
+    <div id="loginMsg"></div>
+    <div class="lbtns">
+      <button type="button" class="abtn" id="cancelLogin">CANCEL</button>
+      <button type="submit" class="abtn primary" id="doLogin">UNLOCK</button>
+    </div>
+  </form>
+</div>
+
+<!-- Admin panel -->
+<aside id="admin" aria-hidden="true">
+  <header><b>ADMIN MODE</b><span id="idle"></span></header>
+
+  <div class="sec">
+    <h3>STATUS</h3>
+    <div id="status">—</div>
+  </div>
+
+  <div class="sec">
+    <h3>DIFFICULTY</h3>
+    <div class="levels">
+      <button class="abtn" data-level="0">LEVEL 0</button>
+      <button class="abtn" data-level="1">LEVEL 1</button>
+      <button class="abtn" data-level="2">LEVEL 2</button>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h3>CONTROLS</h3>
+    <div class="grid2">
+      <button class="abtn" id="refresh">REFRESH</button>
+      <button class="abtn" id="force">FORCE SOLVE</button>
+      <button class="abtn danger" id="reset">RESET ROOM</button>
+      <button class="abtn" id="logout">LOCK &amp; EXIT</button>
+    </div>
+  </div>
+
+  <div class="sec" style="flex:1;display:flex;flex-direction:column;min-height:0">
+    <h3>ACTIVITY</h3>
+    <div id="alog"></div>
+  </div>
+</aside>
+
 <script>
+/* ================= Player layer ================= */
 const log = document.getElementById('log');
 const msg = document.getElementById('msg');
 let busy = false;
@@ -63,22 +176,165 @@ async function send() {
 document.getElementById('send').onclick = send;
 msg.addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
 
-// Game Master hotkey: Ctrl+Alt+G
-document.addEventListener('keydown', async e => {
-  if (!(e.ctrlKey && e.altKey && e.key.toLowerCase() === 'g')) return;
-  const key = sessionStorage.gm || prompt('GM key:');
-  if (!key) return;
-  sessionStorage.gm = key;
-  const cmd = prompt('GM command: level0 | level1 | level2 | force | reset | status');
-  if (!cmd) return;
-  const route = cmd.startsWith('level') ? '/gm/level' : '/gm/' + cmd;
-  const opts = { headers: { 'X-GM-Key': key, 'Content-Type': 'application/json' } };
-  if (cmd === 'status') opts.method = 'GET'; else opts.method = 'POST';
-  if (cmd.startsWith('level')) opts.body = JSON.stringify({ level: Number(cmd.slice(5)) });
+/* ================= Admin layer ================= */
+const $ = id => document.getElementById(id);
+const loginBack = $('loginBack'), pw = $('pw'), loginMsg = $('loginMsg'), doLogin = $('doLogin');
+const IDLE_LIMIT = 5 * 60;            // auto-lock after 5 min without admin activity
+const MAX_TRIES = 3, LOCKOUT = 30;    // 3 wrong tries → 30 s cooldown
+let gmKey = null, idleLeft = IDLE_LIMIT, idleTimer = null, fails = 0, lockedUntil = 0;
+
+function alog(text, cls = '') {
+  const d = document.createElement('div');
+  const t = new Date().toTimeString().slice(0, 8);
+  d.innerHTML = `<span class="t">${t}</span> `;
+  const s = document.createElement('span'); s.className = cls; s.textContent = text;
+  d.appendChild(s); $('alog').prepend(d);
+}
+
+// Every GM request goes through here. The server is the password checker:
+// a 403 means the key is wrong, so the password never lives in this page.
+async function gm(route, method = 'POST', body) {
+  const opts = { method, headers: { 'X-GM-Key': gmKey, 'Content-Type': 'application/json' } };
+  if (body) opts.body = JSON.stringify(body);
   const r = await fetch(route, opts);
-  alert(r.status === 403 ? 'Wrong key' : JSON.stringify(await r.json()));
-  if (r.status === 403) delete sessionStorage.gm;
+  if (r.status === 403) { exitAdmin('Key rejected — signed out.'); throw new Error('403'); }
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+
+/* ---- login ---- */
+function openLogin() {
+  loginBack.classList.add('open');
+  pw.value = ''; loginMsg.textContent = ''; loginMsg.className = '';
+  setTimeout(() => pw.focus(), 30);
+}
+function closeLogin() { loginBack.classList.remove('open'); msg.focus(); }
+
+async function checkPassword(e) {
+  e.preventDefault();
+  const now = Date.now();
+  if (now < lockedUntil) return;
+  const key = pw.value;
+  if (!key) { loginMsg.className = 'err'; loginMsg.textContent = 'Password required.'; return; }
+
+  doLogin.disabled = true; loginMsg.className = ''; loginMsg.textContent = 'Verifying...';
+  try {
+    const r = await fetch('/gm/status', { headers: { 'X-GM-Key': key } });
+    if (r.status === 403) {
+      fails++;
+      $('login').classList.remove('shake'); void $('login').offsetWidth; $('login').classList.add('shake');
+      pw.value = ''; pw.focus();
+      if (fails >= MAX_TRIES) { fails = 0; startLockout(); return; }
+      loginMsg.className = 'err';
+      loginMsg.textContent = `Access denied. ${MAX_TRIES - fails} attempt(s) left.`;
+    } else if (r.ok) {
+      fails = 0;
+      loginMsg.className = 'ok'; loginMsg.textContent = 'Access granted.';
+      gmKey = key; sessionStorage.gm = key;
+      setTimeout(() => { closeLogin(); enterAdmin(); renderStatus(r.json()); }, 350);
+    } else {
+      loginMsg.className = 'err'; loginMsg.textContent = 'Server error (' + r.status + ').';
+    }
+  } catch {
+    loginMsg.className = 'err'; loginMsg.textContent = 'Cannot reach server.';
+  } finally {
+    if (Date.now() >= lockedUntil) doLogin.disabled = false;
+  }
+}
+
+function startLockout() {
+  lockedUntil = Date.now() + LOCKOUT * 1000;
+  doLogin.disabled = true; pw.disabled = true;
+  const tick = () => {
+    const s = Math.ceil((lockedUntil - Date.now()) / 1000);
+    if (s <= 0) { doLogin.disabled = false; pw.disabled = false; loginMsg.textContent = ''; pw.focus(); return; }
+    loginMsg.className = 'err'; loginMsg.textContent = `Too many attempts. Locked for ${s}s.`;
+    setTimeout(tick, 250);
+  };
+  tick();
+}
+
+/* ---- admin mode on/off ---- */
+function enterAdmin() {
+  document.body.classList.add('admin');
+  $('admin').setAttribute('aria-hidden', 'false');
+  alog('Admin mode enabled.', 's');
+  resetIdle();
+  idleTimer = setInterval(() => {
+    idleLeft--;
+    $('idle').textContent = `auto-lock ${Math.floor(idleLeft / 60)}:${String(idleLeft % 60).padStart(2, '0')}`;
+    if (idleLeft <= 0) exitAdmin('Auto-locked after inactivity.');
+  }, 1000);
+}
+
+function exitAdmin(reason = 'Locked.') {
+  gmKey = null; delete sessionStorage.gm;
+  clearInterval(idleTimer);
+  document.body.classList.remove('admin');
+  $('admin').setAttribute('aria-hidden', 'true');
+  $('status').textContent = '—';
+  alog(reason, 'e');
+  msg.focus();
+}
+
+function resetIdle() { idleLeft = IDLE_LIMIT; }
+$('admin').addEventListener('pointerdown', resetIdle);
+
+/* ---- status ---- */
+async function renderStatus(p) {
+  try {
+    const s = await p;
+    const box = $('status'); box.innerHTML = '';
+    for (const [k, v] of Object.entries(s)) {
+      const row = document.createElement('div');
+      const kk = document.createElement('span'); kk.className = 'k'; kk.textContent = k;
+      const vv = document.createElement('span'); vv.textContent = typeof v === 'object' ? JSON.stringify(v) : v;
+      row.append(kk, vv); box.appendChild(row);
+    }
+    if ('level' in s) document.querySelectorAll('[data-level]').forEach(b =>
+      b.classList.toggle('on', Number(b.dataset.level) === Number(s.level)));
+  } catch (e) { if (e.message !== '403') alog('Status failed: ' + e.message, 'e'); }
+}
+const refresh = () => renderStatus(gm('/gm/status', 'GET'));
+
+/* ---- actions ---- */
+async function action(label, route, body, confirmText) {
+  if (confirmText && !confirm(confirmText)) return;
+  try {
+    const res = await gm(route, 'POST', body);
+    alog(`${label} → ${JSON.stringify(res)}`, 's');
+    refresh();
+  } catch (e) { if (e.message !== '403') alog(`${label} failed: ${e.message}`, 'e'); }
+}
+
+document.querySelectorAll('[data-level]').forEach(b => b.onclick = () =>
+  action('Set level ' + b.dataset.level, '/gm/level', { level: Number(b.dataset.level) }));
+$('force').onclick   = () => action('Force solve', '/gm/force', null, 'Force-solve the puzzle for this team?');
+$('reset').onclick   = () => action('Reset', '/gm/reset', null, 'Reset the room? This clears the current team\'s progress.');
+$('refresh').onclick = refresh;
+$('logout').onclick  = () => exitAdmin('Signed out.');
+
+/* ---- wiring ---- */
+$('adminBtn').onclick = () => document.body.classList.contains('admin') ? exitAdmin('Signed out.') : openLogin();
+$('cancelLogin').onclick = closeLogin;
+$('login').addEventListener('submit', checkPassword);
+loginBack.addEventListener('click', e => { if (e.target === loginBack) closeLogin(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && loginBack.classList.contains('open')) closeLogin();
+  // Keep the old Ctrl+Alt+G shortcut as a quick way to open the login
+  if (e.ctrlKey && e.altKey && e.key.toLowerCase() === 'g') {
+    e.preventDefault();
+    document.body.classList.contains('admin') ? exitAdmin('Signed out.') : openLogin();
+  }
 });
+
+// Resume admin session after a page refresh (same tab only)
+if (sessionStorage.gm) {
+  gmKey = sessionStorage.gm;
+  fetch('/gm/status', { headers: { 'X-GM-Key': gmKey } }).then(r => {
+    if (r.ok) { enterAdmin(); renderStatus(r.json()); } else { gmKey = null; delete sessionStorage.gm; }
+  }).catch(() => {});
+}
 </script>
 </body>
 </html>
