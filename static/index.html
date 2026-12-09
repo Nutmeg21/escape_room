@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NEXA</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #05090a; color: #7CFFB2;
+    font-family: "Courier New", monospace; }
+  #wrap { display: flex; flex-direction: column; height: 100%; padding: 24px; box-sizing: border-box; }
+  #title { color: #3fbf7f; border-bottom: 1px solid #1f4d36; padding-bottom: 8px; margin-bottom: 12px; }
+  #log { flex: 1; overflow-y: auto; white-space: pre-wrap; font-size: 20px; line-height: 1.4; }
+  .you { color: #9ad; } .bot { color: #7CFFB2; } .code { color: #ff6b6b; font-weight: bold; }
+  #row { display: flex; gap: 8px; margin-top: 12px; }
+  #msg { flex: 1; background: #0b1512; color: #7CFFB2; border: 1px solid #1f4d36;
+    font: inherit; font-size: 20px; padding: 10px; outline: none; }
+  #send { background: #123524; color: #7CFFB2; border: 1px solid #1f4d36; font: inherit; padding: 0 20px; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="title">NEXA</div>
+  <div id="log"></div>
+  <div id="row">
+    <input id="msg" autocomplete="off" autofocus placeholder="Submit ticket text...">
+    <button id="send">SEND</button>
+  </div>
+</div>
+<script>
+const log = document.getElementById('log');
+const msg = document.getElementById('msg');
+let busy = false;
+
+function add(cls, text) {
+  const d = document.createElement('div');
+  d.className = cls;
+  d.textContent = text;
+  log.appendChild(d);
+  log.scrollTop = log.scrollHeight;
+  return d;
+}
+
+fetch('/api/info').then(r => r.json()).then(i => {
+  document.getElementById('title').textContent = i.title;
+  add('bot', 'NEXA ONLINE. SUBMIT TICKET.');
+});
+
+async function send() {
+  const text = msg.value.trim();
+  if (!text || busy) return;
+  busy = true; msg.value = '';
+  add('you', '> ' + text);
+  const wait = add('bot', 'PROCESSING...');
+  try {
+    const r = await fetch('/api/chat', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: text }) });
+    const j = await r.json();
+    wait.textContent = j.reply;
+    if (j.solved) wait.className = 'code';
+  } catch (e) { wait.textContent = 'CONNECTION ERROR. RETRY.'; }
+  busy = false; msg.focus();
+}
+
+document.getElementById('send').onclick = send;
+msg.addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
+
+// Game Master hotkey: Ctrl+Alt+G
+document.addEventListener('keydown', async e => {
+  if (!(e.ctrlKey && e.altKey && e.key.toLowerCase() === 'g')) return;
+  const key = sessionStorage.gm || prompt('GM key:');
+  if (!key) return;
+  sessionStorage.gm = key;
+  const cmd = prompt('GM command: level0 | level1 | level2 | force | reset | status');
+  if (!cmd) return;
+  const route = cmd.startsWith('level') ? '/gm/level' : '/gm/' + cmd;
+  const opts = { headers: { 'X-GM-Key': key, 'Content-Type': 'application/json' } };
+  if (cmd === 'status') opts.method = 'GET'; else opts.method = 'POST';
+  if (cmd.startsWith('level')) opts.body = JSON.stringify({ level: Number(cmd.slice(5)) });
+  const r = await fetch(route, opts);
+  alert(r.status === 403 ? 'Wrong key' : JSON.stringify(await r.json()));
+  if (r.status === 403) delete sessionStorage.gm;
+});
+</script>
+</body>
+</html>
