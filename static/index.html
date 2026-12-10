@@ -78,11 +78,18 @@
 
 <script>
 /* ================= ADMIN LOGIN ================= */
-// The username and password are NOT stored in this page, only a SHA-256 hash of
+// The usernames and passwords are NOT stored in this page, only SHA-256 hashes of
 // "nexa:<username>:<password>", so Inspect / View Source won't reveal them.
-// To set your own, run:  echo -n "nexa:YOURUSER:YOURPASS" | sha256sum
-// and paste the result below.
-const LOGIN_HASH = '053ef8c175cad73af030c109cc6e197fe49fdcd48a64f608ef0d3527041a0cbc';
+// Username and password are lower-cased and reduced to letters and digits before hashing, so
+// "Amber-Falcon", "amber falcon" and "amberfalcon" all log in.
+// To make a hash for your own login, run:
+//   python3 -c "import hashlib,re;n=lambda s:re.sub('[^a-z0-9]','',s.lower());print(hashlib.sha256(('nexa:'+n('USER')+':'+n('PASS')).encode()).hexdigest())"
+// One hash per zone is listed so the same page works on both laptops.
+const LOGIN_HASHES = [
+  '56bdc69ba6589ccb62bcc7771b2de0b2076548eb667503c6ed548dfde4a23641',   // red
+  '88996df5204a6891dc2a759a8130d47a7b5f7e2650fe9bd7f56ece9c37390934',  // blue
+];
+const norm = s => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 /* =============================================== */
 
 // Plain-JS SHA-256 (works over http on a LAN IP, unlike crypto.subtle)
@@ -174,7 +181,7 @@ $('login').addEventListener('submit', async e => {
 
   $('go').disabled = true; m.className = ''; m.textContent = 'AUTHENTICATING...';
   await new Promise(res => setTimeout(res, 400));
-  if (sha256('nexa:' + username + ':' + password) === LOGIN_HASH) {
+  if (LOGIN_HASHES.includes(sha256('nexa:' + norm(username) + ':' + norm(password)))) {
     m.className = 'ok'; m.textContent = 'ACCESS GRANTED.';
     setTimeout(() => { closeLogin(); enterAdmin(username); }, 500);
   } else {
