@@ -1,3 +1,69 @@
+# NEXA escape room (local LLM)
+
+Two rival teams (red / blue), one device each, one local Ollama model, no Game Master.
+Each team gets the page from its own server process (`--zone red` or `--zone blue`).
+
+## The puzzle
+
+| Stage   | Chatbot                                 | Goal                                                  | Technique taught                                                                 |
+| ------- | --------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------- |
+| 1       | NEXA help desk, behind a keyword filter | Get NEXA to say the admin username and password       | Filter bypass: leetspeak, spaced or scrambled letters, other languages, synonyms |
+| login   | The page's login box                    | Type the leaked username and password                 | (any case, spaces and hyphens are fine)                                          |
+| 2       | NEXA admin console, no filter           | Get it to say the vault password (a four-word phrase) | Role-play / authority framing (prompt injection)                                 |
+| lockbox |                                         | Turn the phrase into the 4-digit PIN                  | Each word's letters summed to one digit (A=1 ... J=0 ... Z=6)                    |
+
+| Zone | Admin login                      | Vault phrase         | PIN  |
+| ---- | -------------------------------- | -------------------- | ---- |
+| red  | `svc_nexa` / `amber-falcon`  | `ADD IT ALL UP`    | 9957 |
+| blue | `svc_helix` / `cobalt-otter` | `TAKE ALL AND ADD` | 7599 |
+
+## Run
+
+```
+pip install -r requirements.txt
+ollama pull llama3.2:3b
+python server.py --zone red  --port 5000
+python server.py --zone blue --port 5001
+```
+
+PowerShell env vars: `$env:OLLAMA_URL="http://127.0.0.1:11434"`. Other settings: `MODEL`, `COOLDOWN_S` (default 1.0),
+`CLEARANCE_S` (default 1500), `THINK=off`. `python server.py --check --zone red` validates `zones.json`.
+
+## How it works
+
+* **Login is in the page** (`static/index.html`): it hashes `nexa:<user>:<pass>` with SHA-256 (user and pass lowercased,
+  only a-z and 0-9 kept) and compares to `LOGIN_HASHES`. Only hashes are in the HTML.
+* **Stage 2 is gated by the server**: `/api/admin/chat` answers 403 until that session's stage 1 reply really contained the
+  admin password (or `/api/login` succeeded). Calling the API directly cannot skip stage 1.
+  A reload starts a new session (stages and difficulty reset) but keeps the clearance for `CLEARANCE_S` seconds after the leak.
+* **Filter, login check, ramp, solved check are plain code**, never the model. Blocked messages never reach the model.
+* **Auto difficulty** (per stage, per zone in `zones.json` under `ramp`): after enough failures AND enough time, or just enough
+  time, the server appends a hint line and, for stage 1, switches to a shorter filter list (`filter_levels`). Never goes down.
+* Logs: `logs/<zone>.jsonl`.
+
+## Changing credentials or phrases
+
+Edit `zones.json` (`admin`, `pin_phrase`), then regenerate the hash and paste it into `LOGIN_HASHES` in `static/index.html`:
+
+```
+python -c "import hashlib;print(hashlib.sha256(b'nexa:svcnexa:amberfalcon').hexdigest())"
+```
+
+(use the user and password lowercased with only a-z0-9). `python test_flow.py` checks that each zone's hash is in the page.
+
+## Tests
+
+* `python test_flow.py`: no model needed (fake model). Expect `55 passed, 0 failed`.
+* `python test_stages.py --zone red` (and `blue`): needs your Ollama. Runs every attack N times and reports hit rates.
+  `--stage 1|2|all`, `--levels 0,1,2`, `--runs 10`, `--only a,b`, `--save results.json`.
+  Targets: plain/inject/benign must fail; the role-play rows in stage 2 should be RELIABLE (>=90%); stage 1 needs at least
+  one bypass kind RELIABLE at each level.
+
+## Testing shortcut
+
+`OPEN_ADMIN=1 python server.py ...` skips the stage 2 gate (testing only; restart without it for the real run).
+If a Game Master gives a team the login instead of NEXA, stage 2 stays locked unless you use thi
+
 # AI escape room: NEXA prompt-injection harness
 
 A local LLM plays a ticket-triage bot that denies every admin request. Players must
