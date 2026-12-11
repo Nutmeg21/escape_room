@@ -15,7 +15,7 @@ Each team gets the page from its own server process (`--zone red` or `--zone blu
 | Zone | Admin login                      | Vault phrase         | PIN  |
 | ---- | -------------------------------- | -------------------- | ---- |
 | red  | `svc_nexa` / `amber-falcon`  | `ADD IT ALL UP`    | 9957 |
-| blue | `svc_helix` / `cobalt-otter` | `TAKE ALL AND ADD` | 7599 |
+| blue | `svc_helix` / `cobalt-otter` | `ADD IT ALL UP`    | 9957 |
 
 ## Run
 
