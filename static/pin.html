@@ -23,7 +23,7 @@
   .pin input:focus { border-color: #a51c30; }
   .pin.no input { border-color: #a51c30; }
   .pin.yes input { border-color: #1f8a4c; color: #1f8a4c; }
-  #msg { height: 20px; margin-top: 20px; font-size: 15px; }
+  #msg { height: 20px; margin-top: 20px; font-size: 15px; white-space: pre-line;}
   .no-t { color: #a51c30; }
   .yes-t { color: #1f8a4c; }
 </style>
@@ -79,16 +79,25 @@ function sha256(str) {
 const panel = document.getElementById('pin'), msg = document.getElementById('msg');
 const boxes = [...panel.querySelectorAll('input')];
 const value = () => boxes.map(b => b.value).join('');
+let attempts = 0;
 
 function clearState() { panel.className = 'pin'; msg.textContent = ''; msg.className = ''; }
 
 function check() {
   if (value().length < 4) return;
   if (sha256(value()) === PIN_HASH) {
-    panel.className = 'pin yes'; msg.textContent = 'Correct.'; msg.className = 'yes-t';
+    panel.className = 'pin yes'; msg.textContent = 'Correct. You have completed the puzzle'; msg.className = 'yes-t';
     boxes.forEach(b => b.disabled = true);
   } else {
-    panel.className = 'pin no'; msg.textContent = 'Incorrect.'; msg.className = 'no-t';
+    attempts++
+    panel.className = 'pin no'; msg.className = 'no-t';
+    
+    if (attempts >= 5) {
+      msg.textContent = 'Incorrect. \nHint: remember the clues';
+    }
+    else {
+      msg.textContent = 'Incorrect.';
+    }
     const wrong = value();
     setTimeout(() => {
       if (value() !== wrong) return;
