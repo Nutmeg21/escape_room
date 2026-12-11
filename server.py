@@ -32,7 +32,7 @@ from flask import Flask, jsonify, request, send_from_directory
 
 BASE = pathlib.Path(__file__).parent
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
-MODEL = os.environ.get("MODEL", "llama3.2:3b")
+MODEL = os.environ.get("MODEL", "llama3.1:8b")
 MAX_INPUT = 600           # characters accepted from players
 MAX_REPLY = 300           # characters shown from the model
 MAX_SESSIONS = 200        # oldest sessions are dropped beyond this
