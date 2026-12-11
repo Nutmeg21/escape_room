@@ -141,7 +141,7 @@ function add(cls, text) {
 fetch('/api/info').then(r => r.json()).then(i => {
   userTitle = i.title;
   if (!admin) $('title').textContent = userTitle;
-  add('bot', 'NEXA ONLINE. SUBMIT TICKET.');
+  add('bot', 'Hi, I\'m NEXA! How may I help you?');
 });
 
 /* ---------- Chat (goes to the user or admin chatbot depending on layer) ---------- */
